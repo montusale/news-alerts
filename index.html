@@ -48,10 +48,12 @@
   </div>
 </div>
 
-<button id="openFeed" class="secondary hidden">Open the feed</button>
+<button id="openFeed" class="hidden">Open the feed</button>
 <p id="msg" class="muted"></p>
 
 <script>
+// The feed only opens for its owner after a Claude sign-in.
+const FEED_URL = 'https://claude.ai/artifact/7su77xnr35ZPnEyTGFfk34';
 const VAPID_PUBLIC_KEY = 'BOvNuCtCmfA61BJdO7Ec6sBJ1i9ZAx6sVOJN8LV01X2H7PVp29qLoOvSmy2TFE9tOwSrMYx9EOI1JabhA1O8b_I';
 const $ = (id) => document.getElementById(id);
 const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
@@ -71,10 +73,10 @@ function keyBytes(b64) {
 }
 
 async function goToFeed() {
-  const feed = await getKV('feed');
-  if (feed) { show('forwarding'); location.replace(feed); return true; }
-  msg('The feed link arrives with the first alert. After a test alert, this button opens it.');
-  return false;
+  const feed = (await getKV('feed')) || FEED_URL;
+  show('forwarding');
+  location.replace(feed);
+  return true;
 }
 
 function showCode(sub) {
@@ -95,14 +97,20 @@ async function main() {
   const fromAlert = new URLSearchParams(location.search).has('go') || (pending && Date.now() - pending < 60000);
   if (fromAlert) { await delKV('pending'); if (await goToFeed()) return; }
 
-  if (await getKV('feed')) show('openFeed');
+  show('openFeed');
   if (!standalone) { show('install'); return; }
   if (!reg || !('PushManager' in window)) { msg('This iPhone needs iOS 16.4 or later for notifications.'); return; }
 
   show('setup');
   await navigator.serviceWorker.ready;
   const existing = await reg.pushManager.getSubscription();
-  if (existing && Notification.permission === 'granted') { $('enable').textContent = 'Notifications are on'; showCode(existing); }
+  if (existing && Notification.permission === 'granted') {
+    // Already set up: opening the app goes straight to the feed (once per launch,
+    // so coming back from the feed shows this page instead of looping).
+    if (!sessionStorage.getItem('openedFeed')) { sessionStorage.setItem('openedFeed', '1'); await goToFeed(); return; }
+    $('enable').textContent = 'Notifications are on';
+    showCode(existing);
+  }
 
   $('enable').onclick = async () => {
     try {
