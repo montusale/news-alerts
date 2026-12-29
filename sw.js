@@ -17,7 +17,7 @@ self.addEventListener('push', (e) => {
     self.registration.showNotification(n.title || 'News update', {
       body: n.body || 'Your news feed was refreshed.',
       data: { url },
-      tag: 'feed',
+      // No fixed tag: a repeated tag makes iOS replace the old alert without showing a new banner.
       icon: 'icon-180.png',
     }),
   ]));
